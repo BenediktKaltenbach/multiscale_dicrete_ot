@@ -98,9 +98,10 @@ class Multiquadratic(FacePruning):
     Large epsilon: c ~ epsilon + |x - y|^2 / (2 epsilon); small epsilon: c ~ |x - y|.
     """
 
-    def __init__(self, epsilon=1.0, prune=False):
+    def __init__(self, epsilon=1.0, prune=False, bound="local"):
         self.epsilon = epsilon
         self.prune = prune
+        self.bound = bound
 
     def c(self, x, y):
         return np.sqrt(self.epsilon ** 2 + np.sum((x - y) ** 2, axis=-1))
@@ -110,8 +111,19 @@ class Multiquadratic(FacePruning):
         return self.c(xA, y) - self.c(xs, y)
 
     def psi_hat(self, xA, xs, rep_y, rad_y):
-        """Lipschitz bound: |grad_y psi| <= ||D_xy c|| |x_s - x_A| <= |x_s - x_A| / epsilon."""
-        return self.psi(xA, xs, rep_y) - np.linalg.norm(xs - xA, axis=-1) * rad_y / self.epsilon
+        """Lipschitz bound on the cell: grad_y psi = u(x_A) - u(x_s) with u(x) = (y - x) / c(x, y), |u| < 1 and
+        |D_x u| = ||D_xy c|| <= 1 / c(x, y). With d the distance from the segment [x_A, x_s] to the cell,
+        |grad_y psi| <= min(2, |x_s - x_A| / sqrt(epsilon^2 + d^2)); bound="global" uses |x_s - x_A| / epsilon."""
+        length = np.linalg.norm(xs - xA, axis=-1)
+        if self.bound == "global":
+            lipschitz = length / self.epsilon
+        else:
+            direction = xs - xA
+            along = np.clip(np.sum((rep_y - xA) * direction, axis=-1) / np.maximum(length, 1e-300) ** 2, 0, 1)
+            distance = np.linalg.norm(rep_y - xA - along[..., None] * direction, axis=-1)
+            gap = np.maximum(distance - rad_y, 0)
+            lipschitz = np.minimum(2, length / np.sqrt(self.epsilon ** 2 + gap ** 2))
+        return self.psi(xA, xs, rep_y) - lipschitz * rad_y
 
     def chart(self, xA, y):
         """c-exponential chart p = -grad_x c(x_A, y) (Loeper); used for pruning and plots, not by the search."""

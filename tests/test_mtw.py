@@ -23,9 +23,9 @@ def coupling(kind, n=400, seed=0, cost=None):
 class TestMultiquadratic(unittest.TestCase):
     def test_psi_hat_is_lower_bound(self):
         rng = np.random.default_rng(2)
-        for epsilon in (1.0, 0.05, 5.0):
-            cost = Multiquadratic(epsilon)
-            for _ in range(200):
+        for epsilon, bound in [(1.0, "global"), (1.0, "local"), (0.05, "local"), (0.003, "local"), (5.0, "local")]:
+            cost = Multiquadratic(epsilon, bound=bound)
+            for _ in range(500):
                 xA, xs, rep = rng.random((3, 2))
                 rad = rng.random() * 0.3
                 ys = rep + rad * rng.uniform(-1, 1, (50, 2)) / np.sqrt(2)
