@@ -128,3 +128,36 @@ class Multiquadratic(FacePruning):
         v = ds / ws - dA / wA
         normals = wA * (v + dA * np.einsum("ij,ij->i", dA, v)[:, None] / self.epsilon ** 2)
         return normals, np.einsum("ij,ij->i", normals, -dA / wA) + tolerance / 2
+
+
+class InnerProductPerturbation:
+    """c(x, y) = -<x', y'> - f(x') g(y') with x' = x - centre, y' = y - centre (perturbed inner-product cost).
+
+    -<x', y'> alone gives the same optimal couplings as the squared Euclidean cost. gradient_g_bound(rep, rad) bounds
+    |grad g| on the ball of radius rad around rep (both in the shifted coordinates). No pruning.
+    """
+    prune = False
+
+    def __init__(self, f, g, gradient_g_bound, centre=(0.0, 0.0)):
+        self.f, self.g, self.gradient_g_bound = f, g, gradient_g_bound
+        self.centre = np.asarray(centre, dtype=float)
+
+    @classmethod
+    def quartic(cls, epsilon, centre=(0.5, 0.5)):
+        """f(x) = epsilon^2 |x|^2, g(y) = |y|^2: c = -<x', y'> - epsilon^2 |x'|^2 |y'|^2."""
+        return cls(lambda x: epsilon ** 2 * np.sum(x ** 2, axis=-1), lambda y: np.sum(y ** 2, axis=-1),
+                   lambda rep, rad: 2 * (np.linalg.norm(rep, axis=-1) + rad), centre)
+
+    def c(self, x, y):
+        x, y = x - self.centre, y - self.centre
+        return -np.sum(x * y, axis=-1) - self.f(x) * self.g(y)
+
+    def psi(self, xA, xs, y):
+        """(5.1)"""
+        return self.c(xA, y) - self.c(xs, y)
+
+    def psi_hat(self, xA, xs, rep_y, rad_y):
+        """Lipschitz bound: |grad_y psi| <= |x_A - x_s| + |f(x_A') - f(x_s')| sup |grad g| on the cell."""
+        difference_f = np.abs(self.f(xA - self.centre) - self.f(xs - self.centre))
+        lipschitz = np.linalg.norm(xA - xs, axis=-1) + difference_f * self.gradient_g_bound(rep_y - self.centre, rad_y)
+        return self.psi(xA, xs, rep_y) - lipschitz * rad_y

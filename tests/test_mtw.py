@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from msot.cost import Multiquadratic, SquaredEuclidean
+from msot.cost import InnerProductPerturbation, Multiquadratic, SquaredEuclidean
 from msot.hierarchy import build_pair
 from msot.multiscale import solve_multiscale
 from msot.problems import make_problem
@@ -112,6 +112,42 @@ class TestMultiquadratic(unittest.TestCase):
                 pi, alpha, beta, _ = solve_multiscale(HX, HY, cost, Cplex())
                 self.assertAlmostEqual(pi.data @ cost.c(X[pi.row], Y[pi.col]), C_dense, delta=1e-9 * C_dense)
                 self.assertLess(dual_violation(alpha, beta, X, Y, cost), 1e-6)
+
+
+
+class TestInnerProductPerturbation(unittest.TestCase):
+    def test_psi_hat_is_lower_bound(self):
+        rng = np.random.default_rng(5)
+        for epsilon in (0.3, 1.0):
+            cost = InnerProductPerturbation.quartic(epsilon)
+            for _ in range(200):
+                xA, xs, rep = rng.random((3, 2))
+                rad = rng.random() * 0.3
+                ys = rep + rad * rng.uniform(-1, 1, (50, 2)) / np.sqrt(2)
+                self.assertTrue((cost.psi(xA, xs, ys) >= cost.psi_hat(xA, xs, rep, rad) - 1e-12).all())
+
+    def test_zero_epsilon_gives_squared_euclidean_coupling(self):
+        X, mu, Y, nu = make_problem(400, "uniform", np.random.default_rng(2))
+        HX, HY = build_pair(X, mu, Y, nu, n_dense=8)
+        pi = solve_multiscale(HX, HY, InnerProductPerturbation.quartic(0.0), Cplex())[0]
+        reference = solve_multiscale(HX, HY, SquaredEuclidean(), Cplex())[0]
+        cost = SquaredEuclidean()
+        self.assertAlmostEqual(pi.data @ cost.c(X[pi.row], Y[pi.col]),
+                               reference.data @ cost.c(X[reference.row], Y[reference.col]), delta=1e-9)
+
+    def test_matches_dense(self):
+        for kind in ["uniform", "clustered", "grid"]:
+            for epsilon in (0.3, 1.0):
+                with self.subTest(kind=kind, epsilon=epsilon):
+                    X, mu, Y, nu = make_problem(400, kind, np.random.default_rng(0))
+                    HX, HY = build_pair(X, mu, Y, nu, n_dense=8)
+                    cost = InnerProductPerturbation.quartic(epsilon)
+                    dense = solve_dense(X, Y, mu, nu, cost, Cplex(warm_start=False))[0]
+                    C_dense = dense.data @ cost.c(X[dense.row], Y[dense.col])
+                    pi, alpha, beta, _ = solve_multiscale(HX, HY, cost, Cplex())
+                    C = pi.data @ cost.c(X[pi.row], Y[pi.col])
+                    self.assertAlmostEqual(C, C_dense, delta=1e-9 * abs(C_dense))
+                    self.assertLess(dual_violation(alpha, beta, X, Y, cost), 1e-6)
 
 
 if __name__ == "__main__":
