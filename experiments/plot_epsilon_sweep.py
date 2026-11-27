@@ -42,8 +42,13 @@ def main():
             if baseline:
                 axis.axhline(np.mean(baseline), color=colour, lw=0.8, ls="--")
         axis.set_xscale("log")
+        axis.set_xticks([0.01, 0.1, 1, 10], ["0.01", "0.1", "1", "10"])
+        axis.minorticks_off()
         if logarithmic:
             axis.set_yscale("log")
+            ticks = [3, 10, 30]
+            axis.set_yticks(ticks, [str(tick) for tick in ticks])
+            axis.minorticks_off()
         axis.set_xlabel(r"$\varepsilon$")
         axis.set_title(label, fontsize=9)
     handles, labels = axes[0].get_legend_handles_labels()
