@@ -44,7 +44,10 @@ def main():
             if baseline:
                 axis.axhline(np.mean(baseline), color=colour, lw=0.8, ls="--")
         axis.set_xscale("log")
-        axis.set_xticks([0.01, 0.1, 1, 10], ["0.01", "0.1", "1", "10"])
+        ticks = sorted({run["epsilon"] for run in runs if run.get("family") == family})
+        if len(ticks) > 4:
+            ticks = [tick for tick in (0.01, 0.1, 1, 10) if ticks[0] <= tick <= ticks[-1]]
+        axis.set_xticks(ticks, [f"{tick:g}" for tick in ticks])
         axis.minorticks_off()
         if logarithmic:
             axis.set_yscale("log")

@@ -22,7 +22,7 @@ def main():
     problems = sorted(stored, key=lambda name: (int(name.split("_")[1]), KINDS.index(name.split("_")[0])))
     style()
     fig, (left, right) = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 0.42 * TEXT_WIDTH), layout="constrained",
-                                      width_ratios=(1.6, 1))
+                                      width_ratios=(2, 1))
     for position, name in enumerate(problems):
         for offset, (variant, look) in zip((-0.17, 0.17), VARIANTS.items()):
             totals = [run["total"] for run in stored[name] if run["variant"] == variant]
@@ -33,7 +33,7 @@ def main():
                 left.plot([position + offset - 0.12, position + offset + 0.12], [np.mean(totals)] * 2,
                           color=look["color"], lw=1.2)
     left.set_xticks(range(len(problems)), [f"{name.split('_')[0]}\n{name.split('_')[1]}" for name in problems])
-    left.tick_params(axis="x", length=0)
+    left.tick_params(axis="x", length=0, labelsize=6.5)
     left.set_yscale("log")
     ticks = [tick for tick in (10, 30, 100, 300, 1000, 3000) if 0.5 * left.get_ylim()[0] <= tick <= 2 * left.get_ylim()[1]]
     left.set_yticks(ticks, [str(tick) for tick in ticks])
