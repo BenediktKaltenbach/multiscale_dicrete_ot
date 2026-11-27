@@ -16,7 +16,7 @@ from thesis_style import KIND_COLOURS, KINDS, TEXT_WIDTH, save, style
 
 RESULTS = Path(__file__).parent / "results" / "epsilon_sweep"
 SHOWN = tuple(kind for kind in KINDS if kind != "grid")
-PANELS = (("rounds", "rounds at level 0", False), ("total", "total time [s]", True),
+PANELS = (("rounds", "rounds at level 0", False), ("total", "total time [s]", False),
           ("N last", r"$|N|$ per point, last round", False))
 LABELS = {"multiquadratic": r"$c = \sqrt{\varepsilon^2 + |x - y|^2}$",
           "quartic": r"$c = -\langle x', y' \rangle - \varepsilon^2 |x'|^2 |y'|^2$"}
@@ -48,9 +48,7 @@ def main():
         axis.minorticks_off()
         if logarithmic:
             axis.set_yscale("log")
-            ticks = [3, 10, 30]
-            axis.set_yticks(ticks, [str(tick) for tick in ticks])
-            axis.minorticks_off()
+        axis.set_ylim(bottom=0)
         axis.set_xlabel(r"$\varepsilon$")
         axis.set_title(label, fontsize=9)
     handles, labels = axes[0].get_legend_handles_labels()
