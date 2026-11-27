@@ -1,6 +1,7 @@
 """Figure epsilon_sweep (or epsilon_sweep_quartic): rounds at level 0, total time and |N| per point after the last
 round of level 0 against epsilon, one line per point kind (mean of the seeds, markers per seed); dashed: the
-squared Euclidean cost on the same problems. Reads results/epsilon_sweep/runs.json.
+squared Euclidean cost on the same problems. Grid points are left out (many near-equal couplings make their
+round counts erratic; still in runs.json). Reads results/epsilon_sweep/runs.json.
 
 python experiments/plot_epsilon_sweep.py [family: multiquadratic | quartic] [n, default 4096]
 """
@@ -14,6 +15,7 @@ import numpy as np
 from thesis_style import KIND_COLOURS, KINDS, TEXT_WIDTH, save, style
 
 RESULTS = Path(__file__).parent / "results" / "epsilon_sweep"
+SHOWN = tuple(kind for kind in KINDS if kind != "grid")
 PANELS = (("rounds", "rounds at level 0", False), ("total", "total time [s]", True),
           ("N last", r"$|N|$ per point, last round", False))
 LABELS = {"multiquadratic": r"$c = \sqrt{\varepsilon^2 + |x - y|^2}$",
@@ -27,7 +29,7 @@ def main():
     style()
     fig, axes = plt.subplots(1, len(PANELS), figsize=(TEXT_WIDTH, 0.36 * TEXT_WIDTH), layout="constrained")
     for axis, (field, label, logarithmic) in zip(axes, PANELS):
-        for kind in KINDS:
+        for kind in SHOWN:
             colour = KIND_COLOURS[kind]
             own = [run for run in runs if run["kind"] == kind and run.get("family") == family]
             epsilons = np.array(sorted({run["epsilon"] for run in own}))
