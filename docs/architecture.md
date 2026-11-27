@@ -33,7 +33,7 @@ notebooks/            # optional, visual exploration only; imports msot, no algo
 
 ## Interfaces
 - `solve_local(rows, columns, c, mu, nu, state=None, start=None) -> (pi, alpha, beta, state)`. Here (rows, columns) are the entries of N and c their costs, pi is a scipy COO matrix, and state is opaque, backend-specific warm-start data. start is an optional coupling on N to begin from when there is no state (a hint; the result does not depend on it).
-- `shield(pi, S, X, Yh, k, cost, tolerance) -> (rows, columns)`, X the points of X_k.
+- `shield(pi, S, X, Yh, k, cost, tolerance) -> (rows, columns)`, X the points of X_k. `shield_changed(pi, previous, S, X, Yh, k, cost, tolerance)` gives the same result from previous = (pi, N) of the last round at the same level, shielding only the rows whose support row or t on S(x_A) changed; `solve_sparse(..., incremental=True)` (default) uses it after the first round of each level.
 - `solve_multiscale(HX, HY, cost, solver, tolerance, max_iterations, candidates=None, dilation=True) -> (pi, alpha, beta, info)`; `info` holds per level the cells, |N1| and the history of `solve_sparse` (C, |N|, solve and shield time per iteration).
 - `solve_dense(X, Y, mu, nu, cost, solver)`: the dense problem with the same solver, as reference.
 
