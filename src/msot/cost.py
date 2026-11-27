@@ -91,25 +91,27 @@ class SquaredEuclidean(FacePruning):
 
 
 class Multiquadratic(FacePruning):
-    """Multiquadratic cost c(x, y) = sqrt(1 + |x - y|^2) (Hardy's multiquadric), an MTW cost (A3s).
+    """Multiquadratic cost c(x, y) = sqrt(epsilon^2 + |x - y|^2) (Hardy's multiquadric), an MTW cost (A3s).
 
     With d = x - y and w = c(x, y): grad_x c = d / w, D_xy c = -(I - d d^T / w^2) / w with eigenvalues -1/w and
-    -1/w^3, so ||D_xy c|| <= 1 globally, and (D_xy c)^(-1) = -w (I + d d^T).
+    -epsilon^2/w^3, so ||D_xy c|| <= 1/epsilon globally, and (D_xy c)^(-1) = -w (I + d d^T / epsilon^2).
+    Large epsilon: c ~ epsilon + |x - y|^2 / (2 epsilon); small epsilon: c ~ |x - y|.
     """
 
-    def __init__(self, prune=False):
+    def __init__(self, epsilon=1.0, prune=False):
+        self.epsilon = epsilon
         self.prune = prune
 
     def c(self, x, y):
-        return np.sqrt(1 + np.sum((x - y) ** 2, axis=-1))
+        return np.sqrt(self.epsilon ** 2 + np.sum((x - y) ** 2, axis=-1))
 
     def psi(self, xA, xs, y):
         """(5.1)"""
         return self.c(xA, y) - self.c(xs, y)
 
     def psi_hat(self, xA, xs, rep_y, rad_y):
-        """Lipschitz bound: |grad_y psi| <= ||D_xy c|| |x_s - x_A| <= |x_s - x_A|."""
-        return self.psi(xA, xs, rep_y) - np.linalg.norm(xs - xA, axis=-1) * rad_y
+        """Lipschitz bound: |grad_y psi| <= ||D_xy c|| |x_s - x_A| <= |x_s - x_A| / epsilon."""
+        return self.psi(xA, xs, rep_y) - np.linalg.norm(xs - xA, axis=-1) * rad_y / self.epsilon
 
     def chart(self, xA, y):
         """c-exponential chart p = -grad_x c(x_A, y) (Loeper); used for pruning and plots, not by the search."""
@@ -118,11 +120,11 @@ class Multiquadratic(FacePruning):
     def _face_data(self, xA, xs, ys, tolerance):
         """Tangent half-planes {<n_s, p - p_s> <= 0} of the unshielded sets in the chart p = -grad_x c(x_A, .).
 
-        n_s = -(D_xy c(x_A, y_s))^(-T) grad_y psi(y_s) = w_A (I + d_A d_A^T) (d_s / w_s - d_A / w_A),
+        n_s = -(D_xy c(x_A, y_s))^(-T) grad_y psi(y_s) = w_A (I + d_A d_A^T / epsilon^2) (d_s / w_s - d_A / w_A),
         p_s = -d_A / w_A with d_A = x_A - y_s, d_s = x_s - y_s.
         """
         dA, ds = xA - ys, xs - ys
         wA, ws = self.c(xA, ys)[:, None], self.c(xs, ys)[:, None]
         v = ds / ws - dA / wA
-        normals = wA * (v + dA * np.einsum("ij,ij->i", dA, v)[:, None])
+        normals = wA * (v + dA * np.einsum("ij,ij->i", dA, v)[:, None] / self.epsilon ** 2)
         return normals, np.einsum("ij,ij->i", normals, -dA / wA) + tolerance / 2

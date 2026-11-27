@@ -23,29 +23,32 @@ def coupling(kind, n=400, seed=0, cost=None):
 class TestMultiquadratic(unittest.TestCase):
     def test_psi_hat_is_lower_bound(self):
         rng = np.random.default_rng(2)
-        cost = Multiquadratic()
-        for _ in range(200):
-            xA, xs, rep = rng.random((3, 2))
-            rad = rng.random() * 0.3
-            ys = rep + rad * rng.uniform(-1, 1, (50, 2)) / np.sqrt(2)
-            self.assertTrue((cost.psi(xA, xs, ys) >= cost.psi_hat(xA, xs, rep, rad) - 1e-12).all())
+        for epsilon in (1.0, 0.05, 5.0):
+            cost = Multiquadratic(epsilon)
+            for _ in range(200):
+                xA, xs, rep = rng.random((3, 2))
+                rad = rng.random() * 0.3
+                ys = rep + rad * rng.uniform(-1, 1, (50, 2)) / np.sqrt(2)
+                self.assertTrue((cost.psi(xA, xs, ys) >= cost.psi_hat(xA, xs, rep, rad) - 1e-12).all())
 
     def test_chart_normal_matches_finite_differences(self):
         rng = np.random.default_rng(3)
-        cost = Multiquadratic()
-        xA, xs, ys = rng.random((3, 20, 2))
-        normals, offsets = cost._face_data(xA, xs, ys, 0.0)
-        p_s = cost.chart(xA, ys)
+        for epsilon in (1.0, 0.3, 3.0):
+            cost = Multiquadratic(epsilon)
+            xA, xs, ys = rng.random((3, 20, 2))
+            normals, offsets = cost._face_data(xA, xs, ys, 0.0)
+            p_s = cost.chart(xA, ys)
 
-        def f(a, p):
-            y = xA[a] + p / np.sqrt(1 - np.sum(p ** 2))
-            return cost.psi(xA[a], xs[a], y)
+            def f(a, p):
+                y = xA[a] + epsilon * p / np.sqrt(1 - np.sum(p ** 2))
+                return cost.psi(xA[a], xs[a], y)
 
-        for a in range(20):
-            step = 1e-6
-            gradient = np.array([(f(a, p_s[a] + step * e) - f(a, p_s[a] - step * e)) / (2 * step) for e in np.eye(2)])
-            np.testing.assert_allclose(normals[a], gradient, rtol=1e-5, atol=1e-8)
-            self.assertAlmostEqual(offsets[a], normals[a] @ p_s[a], delta=1e-12)
+            for a in range(20):
+                step = 1e-6
+                gradient = np.array([(f(a, p_s[a] + step * e) - f(a, p_s[a] - step * e)) / (2 * step)
+                                     for e in np.eye(2)])
+                np.testing.assert_allclose(normals[a], gradient, rtol=1e-5, atol=1e-8)
+                self.assertAlmostEqual(offsets[a], normals[a] @ p_s[a], delta=1e-12)
 
     def test_unshielded_set_inside_tangent_half_plane(self):
         """Loeper (MTW): {y : psi(y) <= psi(y_s)} is convex in the chart, so it lies in the tangent half-plane."""
@@ -96,6 +99,19 @@ class TestMultiquadratic(unittest.TestCase):
                     pi, alpha, beta, _ = solve_multiscale(HX, HY, cost, Cplex())
                     self.assertAlmostEqual(pi.data @ cost.c(X[pi.row], Y[pi.col]), C_dense, delta=1e-9 * C_dense)
                     self.assertLess(dual_violation(alpha, beta, X, Y, cost), 1e-6)
+
+
+    def test_epsilon_matches_dense(self):
+        X, mu, Y, nu = make_problem(400, "uniform", np.random.default_rng(1))
+        HX, HY = build_pair(X, mu, Y, nu, n_dense=8)
+        for epsilon in (0.03, 0.3, 10.0):
+            with self.subTest(epsilon=epsilon):
+                cost = Multiquadratic(epsilon)
+                dense = solve_dense(X, Y, mu, nu, cost, Cplex(warm_start=False))[0]
+                C_dense = dense.data @ cost.c(X[dense.row], Y[dense.col])
+                pi, alpha, beta, _ = solve_multiscale(HX, HY, cost, Cplex())
+                self.assertAlmostEqual(pi.data @ cost.c(X[pi.row], Y[pi.col]), C_dense, delta=1e-9 * C_dense)
+                self.assertLess(dual_violation(alpha, beta, X, Y, cost), 1e-6)
 
 
 if __name__ == "__main__":
