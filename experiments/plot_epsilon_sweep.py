@@ -18,8 +18,6 @@ RESULTS = Path(__file__).parent / "results" / "epsilon_sweep"
 SHOWN = tuple(kind for kind in KINDS if kind != "grid")
 PANELS = (("rounds", "rounds at level 0", False), ("total", "total time [s]", False),
           ("N last", r"$|N|$ per point, last round", False))
-LABELS = {"multiquadratic": r"$c = \sqrt{\varepsilon^2 + |x - y|^2}$",
-          "quartic": r"$c = -\langle x', y' \rangle - \varepsilon^2 |x'|^2 |y'|^2$"}
 
 
 def main():
@@ -58,7 +56,6 @@ def main():
     handles.append(plt.Line2D([], [], color="black", lw=0.8, ls="--"))
     labels.append("squared Euclidean")
     fig.legend(handles, labels, loc="outside lower center", ncols=len(labels), frameon=False)
-    fig.suptitle(f"{LABELS[family]}, $n = {n}$", fontsize=9)
     save(fig, RESULTS, "epsilon_sweep" if family == "multiquadratic" else f"epsilon_sweep_{family}")
 
 
